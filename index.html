@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotter — dithering & halftone studio</title>
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' fill='%230d0d12'/><g fill='%237c5cff'><circle cx='4' cy='4' r='2'/><circle cx='12' cy='4' r='1.2'/><circle cx='4' cy='12' r='1.2'/><circle cx='12' cy='12' r='2'/></g></svg>">
+</head>
+<body>
+<div class="app">
+  <!-- ============ TOP BAR ============ -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark"></span>
+      <div>
+        <div class="brand-name">dotter</div>
+        <div class="brand-sub">dithering &amp; halftone studio</div>
+      </div>
+    </div>
+    <div class="tabs">
+      <button id="tabSingle" class="tab active">Single</button>
+      <button id="tabBatch" class="tab">Batch</button>
+    </div>
+    <div class="top-actions">
+      <button id="btnUpload" class="btn">Upload image</button>
+      <input id="fileInput" type="file" accept="image/*" hidden>
+      <button id="btnReset" class="btn ghost">Reset</button>
+      <button id="btnExport" class="btn primary">Download image</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- ============ SIDEBAR (controls) ============ -->
+    <aside class="sidebar">
+
+      <section class="panel">
+        <h3>Color mode</h3>
+        <div class="seg" id="modeSeg">
+          <button class="seg-btn active" data-mode="mono">Mono</button>
+          <button class="seg-btn" data-mode="tonal">Tonal</button>
+          <button class="seg-btn" data-mode="indexed">Indexed</button>
+          <button class="seg-btn" data-mode="rgb">RGB</button>
+          <button class="seg-btn" data-mode="halftone">Halftone</button>
+        </div>
+      </section>
+
+      <section class="panel" id="secDither" data-modes="mono,tonal,indexed,rgb">
+        <h3>Dithering</h3>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Algorithm</span></span>
+          <select id="algorithm"></select>
+        </label>
+        <label class="check"><input type="checkbox" id="serpentine"><span>Serpentine scan (error diffusion)</span></label>
+      </section>
+
+      <!-- MONO -->
+      <section class="panel" id="secMono" data-modes="mono">
+        <h3>Mono colors</h3>
+        <div class="ctrl-row">
+          <label class="color-ctrl"><span>Ink</span><input type="color" id="inkColor"></label>
+          <label class="color-ctrl"><span>Paper</span><input type="color" id="paperColor"></label>
+        </div>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Threshold</span><span class="val" id="thresholdVal">0</span></span>
+          <input type="range" id="threshold" min="-128" max="128" step="1" value="0">
+        </label>
+      </section>
+
+      <!-- TONAL -->
+      <section class="panel" id="secTonal" data-modes="tonal">
+        <h3>Tonal mapping</h3>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Tones</span><span class="val" id="tonalLevelsVal">3 tones</span></span>
+          <input type="range" id="tonalLevels" min="2" max="8" step="1" value="3">
+        </label>
+        <div class="ctrl-head"><span>Shadows → Highlights</span></div>
+        <div class="color-strip" id="tonalColors"></div>
+      </section>
+
+      <!-- INDEXED -->
+      <section class="panel" id="secPalette" data-modes="indexed">
+        <h3>Palette</h3>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Preset palette</span></span>
+          <select id="palettePreset"></select>
+        </label>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Extract count</span><span class="val" id="paletteSizeVal">8 colors</span></span>
+          <input type="range" id="paletteSize" min="2" max="64" step="1" value="8">
+        </label>
+        <div class="btn-row">
+          <button id="btnExtractPalette" class="btn small">Extract from image</button>
+          <button id="btnAddSwatch" class="btn small ghost">+ Swatch</button>
+        </div>
+        <div class="ctrl-head"><span>Swatches</span><span class="val" id="paletteCount"></span></div>
+        <div class="swatches" id="paletteSwatches"></div>
+      </section>
+
+      <!-- RGB -->
+      <section class="panel" id="secRgb" data-modes="rgb">
+        <h3>RGB reduction</h3>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Bits / channel</span><span class="val" id="rgbBitsVal">4/ch (64)</span></span>
+          <input type="range" id="rgbBits" min="1" max="6" step="1" value="2">
+        </label>
+        <p class="hint">Posterizes each channel, then dithers — classic limited-RGB look.</p>
+      </section>
+
+      <!-- HALFTONE -->
+      <section class="panel" id="secHalftone" data-modes="halftone">
+        <h3>Halftone</h3>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Color mode</span></span>
+          <select id="halftoneColorMode">
+            <option value="mono">Mono (ink / paper)</option>
+            <option value="cmyk">CMYK separation</option>
+          </select>
+        </label>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Dot shape</span></span>
+          <select id="halftoneShape">
+            <option value="circle">Circle</option>
+            <option value="square">Square</option>
+            <option value="diamond">Diamond</option>
+            <option value="ellipse">Ellipse</option>
+            <option value="line">Line screen</option>
+            <option value="cross">Cross</option>
+          </select>
+        </label>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Cell size</span><span class="val" id="halftoneCellVal">6 px</span></span>
+          <input type="range" id="halftoneCell" min="2" max="40" step="1" value="6">
+        </label>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Screen angle</span><span class="val" id="halftoneAngleVal">45°</span></span>
+          <input type="range" id="halftoneAngle" min="0" max="90" step="1" value="45">
+        </label>
+        <div class="ctrl-row" id="halftoneColorsRow">
+          <label class="color-ctrl"><span>Ink</span><input type="color" id="halftoneInk"></label>
+          <label class="color-ctrl"><span>Paper</span><input type="color" id="halftonePaper"></label>
+        </div>
+      </section>
+
+      <!-- DETAIL / SCALE -->
+      <section class="panel">
+        <h3>Detail &amp; scale</h3>
+        <label class="ctrl" data-modes="mono,tonal,indexed,rgb">
+          <span class="ctrl-head"><span>Pixel size (dot scale)</span><span class="val" id="pixelSizeVal">4 px</span></span>
+          <input type="range" id="pixelSize" min="1" max="40" step="1" value="4">
+        </label>
+        <label class="ctrl" data-modes="mono,tonal,indexed,rgb">
+          <span class="ctrl-head"><span>Resampling</span></span>
+          <select id="resample">
+            <option value="smooth">Smooth (stylized)</option>
+            <option value="pixel">Pixel-perfect</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="invert"><span>Invert tones</span></label>
+      </section>
+
+      <!-- ADJUSTMENTS -->
+      <section class="panel">
+        <h3>Adjustments</h3>
+        <label class="ctrl"><span class="ctrl-head"><span>Brightness</span><span class="val" id="brightnessVal">0</span></span>
+          <input type="range" id="brightness" min="-100" max="100" step="1" value="0"></label>
+        <label class="ctrl"><span class="ctrl-head"><span>Contrast</span><span class="val" id="contrastVal">0</span></span>
+          <input type="range" id="contrast" min="-100" max="100" step="1" value="0"></label>
+        <label class="ctrl"><span class="ctrl-head"><span>Saturation</span><span class="val" id="saturationVal">0</span></span>
+          <input type="range" id="saturation" min="-100" max="100" step="1" value="0"></label>
+        <label class="ctrl"><span class="ctrl-head"><span>Blur</span><span class="val" id="blurVal">0.0</span></span>
+          <input type="range" id="blur" min="0" max="8" step="0.1" value="0"></label>
+        <label class="ctrl"><span class="ctrl-head"><span>Sharpen</span><span class="val" id="sharpenVal">0%</span></span>
+          <input type="range" id="sharpen" min="0" max="100" step="1" value="0"></label>
+        <label class="ctrl"><span class="ctrl-head"><span>Noise</span><span class="val" id="noiseVal">0%</span></span>
+          <input type="range" id="noise" min="0" max="100" step="1" value="0"></label>
+        <label class="ctrl"><span class="ctrl-head"><span>Denoise</span><span class="val" id="denoiseVal">0%</span></span>
+          <input type="range" id="denoise" min="0" max="100" step="1" value="0"></label>
+      </section>
+
+      <!-- EXPORT -->
+      <section class="panel">
+        <h3>Export</h3>
+        <div class="ctrl-row">
+          <label class="ctrl grow"><span class="ctrl-head"><span>Format</span></span>
+            <select id="exportFormat">
+              <option value="png">PNG</option>
+              <option value="jpeg">JPEG</option>
+              <option value="webp">WebP</option>
+            </select>
+          </label>
+          <label class="ctrl grow"><span class="ctrl-head"><span>Scale</span><span class="val" id="exportScaleVal">1×</span></span>
+            <input type="range" id="exportScale" min="0.25" max="3" step="0.25" value="1"></label>
+        </div>
+        <button id="btnExportSide" class="btn primary wide">Download edited image</button>
+      </section>
+
+      <!-- PRESETS -->
+      <section class="panel">
+        <h3>Presets</h3>
+        <label class="ctrl">
+          <span class="ctrl-head"><span>Built-in looks</span></span>
+          <select id="presetBuiltin"></select>
+        </label>
+        <div class="btn-row">
+          <button id="btnCopyPreset" class="btn small">Copy</button>
+          <button id="btnDownloadPreset" class="btn small">Download</button>
+          <button id="btnImportPreset" class="btn small ghost">Import</button>
+          <input id="presetFileInput" type="file" accept="application/json,.json" hidden>
+        </div>
+        <textarea id="presetJson" class="preset-json" spellcheck="false" placeholder="Preset JSON appears here when you Copy. Paste a preset and Apply."></textarea>
+        <button id="btnApplyJson" class="btn small ghost wide">Apply pasted JSON</button>
+      </section>
+
+      <div class="sidebar-foot">All processing is local — images never leave your device.</div>
+    </aside>
+
+    <!-- ============ CONTENT ============ -->
+    <section class="content">
+      <!-- SINGLE -->
+      <div id="singleView" class="stage-wrap">
+        <div class="stage-toolbar">
+          <button id="btnCompare" class="btn small ghost">Show original</button>
+          <button id="btnZoom" class="btn small ghost">1:1</button>
+          <button id="btnSample" class="btn small ghost">Sample image</button>
+          <span class="spacer"></span>
+          <span id="procBadge" class="proc-badge">processing…</span>
+          <span id="dimsLabel" class="dims"></span>
+        </div>
+        <div id="stage" class="stage">
+          <canvas id="previewCanvas"></canvas>
+          <div id="dropZone" class="dropzone">
+            <div class="dz-inner">
+              <div class="dz-icon"></div>
+              <div class="dz-title">Drop an image here</div>
+              <div class="dz-sub">or</div>
+              <button id="dropPick" class="btn">Choose a file</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BATCH -->
+      <div id="batchView" class="batch-wrap hidden">
+        <div class="batch-top">
+          <button id="btnBatchAdd" class="btn">+ Add images</button>
+          <input id="batchFileInput" type="file" accept="image/*" multiple hidden>
+          <button id="btnProcessAll" class="btn primary">Process all</button>
+          <button id="btnDownloadZip" class="btn" disabled>Download ZIP</button>
+          <button id="btnClearBatch" class="btn ghost">Clear</button>
+          <span class="spacer"></span>
+          <span id="batchCount" class="dims"></span>
+        </div>
+        <div class="batch-progress"><div id="batchBarFill"></div></div>
+        <div id="batchStatus" class="batch-status"></div>
+        <div id="batchDrop" class="batch-drop">
+          <div id="batchEmpty" class="batch-empty">
+            <div class="dz-icon"></div>
+            <div class="dz-title">Drop multiple images here</div>
+            <div class="dz-sub">The current sidebar settings are applied to every image.</div>
+          </div>
+          <div id="batchGrid" class="batch-grid"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div id="toasts"></div>
+<script src="app.js"></script>
+</body>
+</html>
