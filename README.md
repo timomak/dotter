@@ -1,5 +1,7 @@
 # dotter
 
+### ▶ Live app: **https://timomak.github.io/dotter/**
+
 A browser-based **dithering & halftone image studio** — a web reimagining of the
 [Dithertone Pro](https://www.doronsupply.com/product/dithertone-pro) Photoshop
 plugin's core workflow. Everything runs locally in the browser using the Canvas
